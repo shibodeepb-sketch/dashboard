@@ -138,22 +138,78 @@
 
         function updateMap() {
             const container = document.getElementById('mainMap');
-            const html = `
-                <div class="p-4 text-center">
-                    <p class="text-sm text-gray-600 mb-4">Spatial Visualization - ${filteredData.length} properties</p>
-                    <div class="grid grid-cols-20 gap-1">
-                        ${filteredData.slice(0, 200).map(d => `
-                            <div class="w-full aspect-square rounded" 
-                                 style="background-color: ${statusColors[d.payment_status]}; opacity: 0.8"
-                                 title="${d.property_id} - ${d.payment_status}">
-                            </div>
-                        `).join('')}
+            
+            // Create a visual map with property blocks
+            const displayData = filteredData.slice(0, 300);
+            const cols = 25;
+            const rows = Math.ceil(displayData.length / cols);
+            
+            let gridHTML = '';
+            for (let i = 0; i < displayData.length; i++) {
+                const d = displayData[i];
+                const isDefaulter = d.payment_status.includes('Overdue');
+                
+                // Add stripes for defaulters
+                let style = `background-color: ${statusColors[d.payment_status]}; opacity: 0.85;`;
+                if (isDefaulter) {
+                    if (d.payment_status === 'Overdue - >1 Year') {
+                        style = `background: repeating-linear-gradient(
+                            45deg,
+                            ${statusColors[d.payment_status]},
+                            ${statusColors[d.payment_status]} 3px,
+                            rgba(239, 68, 68, 0.5) 3px,
+                            rgba(239, 68, 68, 0.5) 6px
+                        );`;
+                    } else {
+                        style = `background: repeating-linear-gradient(
+                            45deg,
+                            ${statusColors[d.payment_status]},
+                            ${statusColors[d.payment_status]} 3px,
+                            rgba(245, 158, 11, 0.5) 3px,
+                            rgba(245, 158, 11, 0.5) 6px
+                        );`;
+                    }
+                }
+                
+                gridHTML += `
+                    <div class="rounded border border-white" 
+                         style="${style} cursor: pointer;"
+                         title="${d.property_id}
+Ward: ${d.ward}
+Status: ${d.payment_status}
+Land Use: ${d.land_use}
+Due: ₹${d.amount_due.toLocaleString()}">
                     </div>
-                    <div class="mt-4 text-xs space-x-4">
-                        <span>🟢 Paid</span>
-                        <span>🟡 Current Year</span>
-                        <span>🔴 >1 Year</span>
-                        <span>🔵 Partial</span>
+                `;
+            }
+            
+            const html = `
+                <div class="p-4">
+                    <p class="text-sm text-gray-600 mb-3 text-center">Spatial Visualization - ${filteredData.length} properties</p>
+                    <div style="display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 2px; max-height: 450px; overflow-y: auto;">
+                        ${gridHTML}
+                    </div>
+                    <div class="mt-4 text-xs flex justify-center gap-6 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded" style="background-color: ${statusColors['Paid']}"></div>
+                            <span>Tax Paid</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded" style="background: repeating-linear-gradient(45deg, ${statusColors['Overdue - Current Year']}, ${statusColors['Overdue - Current Year']} 3px, rgba(245, 158, 11, 0.5) 3px, rgba(245, 158, 11, 0.5) 6px);"></div>
+                            <span>Not paid for this year</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded" style="background: repeating-linear-gradient(45deg, ${statusColors['Overdue - >1 Year']}, ${statusColors['Overdue - >1 Year']} 3px, rgba(239, 68, 68, 0.5) 3px, rgba(239, 68, 68, 0.5) 6px);"></div>
+                            <span>Not paid for more than 1 year</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded" style="background-color: ${statusColors['Partially Paid']}"></div>
+                            <span>Partially Paid</span>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-xs text-center text-gray-500">
+                        Residential: ${filteredData.filter(d => d.land_use === 'Residential').length} | 
+                        Non-Residential: ${filteredData.filter(d => d.land_use === 'Non-Residential').length}
                     </div>
                 </div>
             `;
@@ -256,16 +312,50 @@
         function updateNearMeMap() {
             const nearMe = filteredData.filter(d => d.payment_status.includes('Overdue'));
             const container = document.getElementById('nearMeMap');
+            
+            const displayData = nearMe.slice(0, 200);
+            const cols = 20;
+            
+            let gridHTML = '';
+            for (let i = 0; i < displayData.length; i++) {
+                const d = displayData[i];
+                const intensity = Math.min(d.amount_due / 15000, 1);
+                
+                let style = '';
+                if (d.payment_status === 'Overdue - >1 Year') {
+                    style = `background: repeating-linear-gradient(
+                        45deg,
+                        rgba(239, 68, 68, ${intensity}),
+                        rgba(239, 68, 68, ${intensity}) 2px,
+                        rgba(239, 68, 68, ${intensity * 0.6}) 2px,
+                        rgba(239, 68, 68, ${intensity * 0.6}) 4px
+                    );`;
+                } else {
+                    style = `background: repeating-linear-gradient(
+                        45deg,
+                        rgba(245, 158, 11, ${intensity}),
+                        rgba(245, 158, 11, ${intensity}) 2px,
+                        rgba(245, 158, 11, ${intensity * 0.6}) 2px,
+                        rgba(245, 158, 11, ${intensity * 0.6}) 4px
+                    );`;
+                }
+                
+                gridHTML += `
+                    <div class="rounded-sm border border-gray-200" 
+                         style="${style} cursor: pointer;"
+                         title="${d.property_id} - ₹${d.amount_due.toLocaleString()}">
+                    </div>
+                `;
+            }
+            
             const html = `
-                <div class="p-4 text-center">
-                    <p class="text-sm text-gray-600 mb-4">${nearMe.length} defaulters in area</p>
-                    <div class="grid grid-cols-15 gap-1">
-                        ${nearMe.slice(0, 150).map(d => `
-                            <div class="w-full aspect-square rounded-full" 
-                                 style="background-color: #ef4444; opacity: ${Math.min(d.amount_due / 10000, 1)}"
-                                 title="${d.property_id} - ₹${d.amount_due.toLocaleString()}">
-                            </div>
-                        `).join('')}
+                <div class="p-4">
+                    <p class="text-sm text-gray-600 mb-3 text-center">${nearMe.length} defaulters in area</p>
+                    <div style="display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 1px; max-height: 300px; overflow-y: auto;">
+                        ${gridHTML}
+                    </div>
+                    <div class="mt-3 text-xs text-center text-gray-600">
+                        Darker shades indicate higher outstanding amounts
                     </div>
                 </div>
             `;
